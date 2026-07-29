@@ -1,0 +1,12 @@
+{
+  "name": "montana-hub",
+  "version": "1.0.0",
+  "description": "Key System Generator for Montana Hub",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
