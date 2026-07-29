@@ -1,0 +1,61 @@
+const express = require('express');
+const app = express();
+app.use(express.json());
+
+// Base de datos en memoria para las keys activas
+const activeKeys = new Map(); // "KEY" -> timestamp de expiración
+
+// 1. Ruta que usa Roblox para verificar si la key es válida
+app.post('/verify', (req, res) => {
+    const { key } = req.body;
+    if (!key) return res.json({ success: false, message: "No key provided" });
+
+    const expirationTime = activeKeys.get(key);
+    if (!expirationTime || Date.now() > expirationTime) {
+        if (expirationTime) activeKeys.delete(key);
+        return res.json({ success: false, message: "Invalid or expired key" });
+    }
+
+    return res.json({ success: true, message: "Key valid" });
+});
+
+// 2. Panel web ultra sencillo para generar keys desde el navegador de tu celular sin Discord
+app.get('/gen', (req, res) => {
+    const pass = req.query.pass;
+    const tiempo = req.query.tiempo || "1h"; // Por defecto 1 hora (ej: 1h, 1d, 30m)
+
+    // CAMBIA "tu_contraseña_secreta" por una clave tuya para que nadie más pueda crear keys
+    if (pass !== "tu_contraseña_secreta") {
+        return res.send(`
+            <h2 style="font-family:sans-serif; text-align:center; margin-top:50px; color:#ff3333;">
+                ❌ Contraseña incorrecta.<br>Usa: /gen?pass=tu_contraseña_secreta&tiempo=1h
+            </h2>
+        `);
+    }
+
+    // Calcular el tiempo en milisegundos
+    let ms = 3600000; // 1 hora por defecto
+    if (tiempo.endsWith('h')) ms = parseInt(tiempo) * 3600000;
+    else if (tiempo.endsWith('d')) ms = parseInt(tiempo) * 86400000;
+    else if (tiempo.endsWith('m')) ms = parseInt(tiempo) * 60000;
+
+    // Crear la key con el estilo de Montana Hub
+    const randomCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const nuevaKey = `MONTANA-${randomCode}-${Math.floor(Math.random() * 8999 + 1000)}`;
+    
+    activeKeys.set(nuevaKey, Date.now() + ms);
+
+    // Página HTML limpia que se muestra en tu cel al generar la key
+    res.send(`
+        <div style="font-family:sans-serif; text-align:center; margin-top:50px; background:#0f1218; color:white; padding:40px; border-radius:12px; max-width:400px; margin-left:auto; margin-right:auto; border:2px solid #e62323;">
+            <h2 style="color:#e62323;">Montana Hub | Generator</h2>
+            <p style="color:#a0a5af;">Key generada con éxito (${tiempo}):</p>
+            <input type="text" value="${nuevaKey}" readonly id="kbox" style="width:100%; padding:12px; font-size:16px; text-align:center; background:#191e28; color:white; border:none; border-radius:6px; margin-bottom:15px; box-sizing:border-box;">
+            <p style="font-size:12px; color:#707585;">Cópiala y dásela a tus usuarios.</p>
+        </div>
+    `);
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(`Servidor de Montana Hub activo en puerto ${PORT}`));
+
